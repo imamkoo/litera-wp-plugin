@@ -1,5 +1,10 @@
 # Litera WordPress Plugin Release Notes
 
+## v1.4.88 (URL artikel ganda: tampilkan NFT yang dipetakan registry)
+- Widget kini memprioritaskan registry Litera (alias URL di backend) sebelum pemetaan on-chain, sehingga URL yang pernah dicetak dua kali tetap menampilkan NFT yang benar.
+- Pemetaan on-chain tetap menjadi fallback (termasuk variasi www/non-www); identitas permanen via tokenId/content hash pada embed tidak berubah.
+- Tidak ada perubahan kontrak.
+
 ## v1.4.87 (Tanda tangan tidak lagi diblokir browser)
 - Pesan "Popup diblokir browser. Izinkan popup, lalu coba lagi." dihapus. Bila browser menahan jendela tanda tangan Litera, widget menampilkan kartu **"Satu langkah lagi"** dengan tombol **Lanjutkan**, dan karena tombol itu diklik langsung, browser mengizinkan jendelanya terbuka.
 - Bila jendela masih ditahan (mis. pemblokir popup ketat), kartu menawarkan **"Buka di tab baru"**; setelah selesai pembaca kembali ke artikel dan prosesnya berlanjut otomatis.

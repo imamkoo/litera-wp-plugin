@@ -5,6 +5,7 @@ import { useReadContract, useAccount } from 'wagmi';
 import { contractABI, contractAddress, activeChainId, activeNetworkName } from './shared/contracts/ContractConfig';
 import { openWeb3ModalSafe } from './web3modal-lazy';
 import { normalizeUrl } from './shared/utils/urlNormalizer';
+import { pickEffectiveTokenId } from './shared/utils/tokenPrecedence';
 import packageJson from '../package.json';
 
 const WIDGET_VERSION: string = (packageJson as any).version || '1.4.75';
@@ -42,6 +43,7 @@ function App() {
   const [hintHash, setHintHash] = useState('');
   const [hintGeneration, setHintGeneration] = useState<'' | 'v2' | 'legacy'>('');
   const resolvedHintRef = useRef('');
+  const resolvedUrlRef = useRef('');
 
   const syncArticle = () => {
     let nextRawUrl = '';
@@ -196,10 +198,14 @@ function App() {
     return () => clearTimeout(t);
   }, [permalink]);
 
-  // Hitung tokenId efektif dari on-chain (utama / alternatif) atau backend resolver
+  // Hitung tokenId efektif: backend resolver (alias) didahulukan, lalu on-chain.
   const primaryId = tokenIdRaw ? Number(tokenIdRaw) : 0;
   const altId = altTokenIdRaw ? Number(altTokenIdRaw) : 0;
-  const tokenId = primaryId > 0 ? primaryId : altId > 0 ? altId : (resolvedData?.tokenId ? Number(resolvedData.tokenId) : 0);
+  const tokenId = pickEffectiveTokenId({
+    backendTokenId: resolvedData?.tokenId,
+    primaryTokenId: primaryId,
+    altTokenId: altId,
+  });
 
   const isOnChainLoading = !hasHint && (
     (isPrimaryLoading || isPrimaryFetching || (primaryStatus as string) === 'pending') ||
@@ -276,23 +282,18 @@ function App() {
       };
     }
 
-    // Jika tokenId sudah ditemukan via on-chain (V2), matikan resolving
-    if (tokenId > 0) {
-      setIsResolving(false);
-      setResolvedData(null);
-      setResolveError(null);
-      setResolveAttempted(true);
-      return;
-    }
-
-    // Jika on-chain lookup sudah selesai dan menghasilkan tokenId === 0 (atau error),
-    // langsung fallback ke backend resolver (/api/v1/articles/resolve)
-    if (!isOnChainLoading && tokenId === 0) {
+    // Backend resolver tetap dipanggil sekali per URL: alias DB adalah sumber
+    // kebenaran utama dan dapat memaku URL ke token yang benar meski mapping
+    // on-chain tertimpa mint duplikat. Hasil on-chain menjadi fallback.
+    const urlKey = `url:${rawPermalink}`;
+    if (!isOnChainLoading && rawPermalink && resolvedUrlRef.current !== urlKey) {
+      resolvedUrlRef.current = urlKey;
       setIsResolving(true);
       setResolveError(null);
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
+      let completed = false;
 
       const fetchResolveEndpoint = async () => {
         try {
@@ -332,6 +333,7 @@ function App() {
           if (cancelled) return;
           setResolveError(`Network error: ${err.message || 'timeout'}`);
         } finally {
+          completed = true;
           if (!cancelled) {
             setIsResolving(false);
             setResolveAttempted(true);
@@ -344,6 +346,8 @@ function App() {
       return () => {
         cancelled = true;
         controller.abort();
+        // Permintaan yang belum selesai boleh diulang setelah state on-chain stabil.
+        if (!completed) resolvedUrlRef.current = '';
       };
     }
   }, [isOnChainLoading, tokenId, rawPermalink, altPermalink, hasHint, hintTokenId, hintHash, hintGeneration, resolvedData]);
