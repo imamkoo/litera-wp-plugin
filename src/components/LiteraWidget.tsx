@@ -24,6 +24,7 @@ import { AUTH_SESSION_TTL_ENABLED, AUTH_SESSION_TTL_MS } from '../config/authSes
 import { useAutoLogout } from '../shared/hooks/useAutoLogout';
 import { formatReaderPrice } from '../shared/pricing/readerPrice';
 import { useLiteToIdr } from '../shared/pricing/useLiteToIdr';
+import { isWagmiConnectionReady } from '../shared/utils/connectorReadiness';
 
 interface LiteraWidgetProps {
   tokenId: number;
@@ -439,7 +440,19 @@ const LiteraWidget: React.FC<LiteraWidgetProps> = ({ tokenId, articleTitle, gene
   // Kurs sisi pembaca (IDR). null = belum ditetapkan → label netral, bukan LITE.
   const liteToIdr = useLiteToIdr();
   // --- Wagmi & Privy Auth Hooks ---
-  const { address: wagmiAddress, isConnected: isWagmiConnected } = useAccount();
+  const {
+    address: wagmiAddress,
+    connector: wagmiConnector,
+    isConnected: isWagmiConnected,
+    isReconnecting: isWagmiReconnecting,
+  } = useAccount();
+  // Selama reconnect, wagmi masih melaporkan isConnected=true dengan connector
+  // hasil rehidrasi storage yang belum punya method wallet (getChainId, dll).
+  const isWagmiReady = isWagmiConnectionReady({
+    isConnected: isWagmiConnected,
+    isReconnecting: isWagmiReconnecting,
+    connector: wagmiConnector,
+  });
   const { connectAsync, connectors } = useConnect();
   const { disconnectAsync } = useDisconnect();
   const allConnectors = useConnectors();
@@ -602,7 +615,7 @@ const LiteraWidget: React.FC<LiteraWidgetProps> = ({ tokenId, articleTitle, gene
   useEffect(() => () => signPendingRef.current?.cancel(), []);
 
   const signIntent = async (message: string): Promise<string> => {
-    if (isWagmiConnected) return signWagmi({ message });
+    if (isWagmiReady) return signWagmi({ message });
     if (privyAuthenticated) {
       try {
         const res = await signPrivy({ message }, { uiOptions: { showWalletUIs: false } } as any);
@@ -636,8 +649,8 @@ const LiteraWidget: React.FC<LiteraWidgetProps> = ({ tokenId, articleTitle, gene
 
   // --- Derived Auth & Contract Values ---
   const embeddedWallet = (privyUser?.linkedAccounts?.find((a: any) => a.type === 'wallet') as any)?.address;
-  const address = wagmiAddress || privyUser?.wallet?.address || embeddedWallet || cloudWalletAddress || undefined;
-  const isConnected = isWagmiConnected || privyAuthenticated || !!cloudWalletAddress;
+  const address = (isWagmiReady ? wagmiAddress : undefined) || privyUser?.wallet?.address || embeddedWallet || cloudWalletAddress || undefined;
+  const isConnected = isWagmiReady || privyAuthenticated || !!cloudWalletAddress;
   const nftContractAddress = generation === 'legacy' && legacyContractAddress ? legacyContractAddress : Erc1155Adress;
   const isLegacy = generation === 'legacy';
 
@@ -654,7 +667,7 @@ const LiteraWidget: React.FC<LiteraWidgetProps> = ({ tokenId, articleTitle, gene
   // Mirror wagmi connection state ke ref agar watchdog baca nilai terbaru
   // tanpa harus jadi dependency useEffect (mencegah restart interval sia-sia).
   const wagmiConnectedRef = useRef(false);
-  useEffect(() => { wagmiConnectedRef.current = isWagmiConnected; }, [isWagmiConnected]);
+  useEffect(() => { wagmiConnectedRef.current = isWagmiReady; }, [isWagmiReady]);
 
   // Watchdog & Listener reset isConnecting:
   //   - Saat wagmi.isConnected berubah ke true → user berhasil connect → reset.

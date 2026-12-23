@@ -1,5 +1,10 @@
 # Litera WordPress Plugin Release Notes
 
+## v1.4.89 (Reconnect dompet tidak lagi berakhir error)
+- Memperbaiki error `connector.getChainId is not a function` yang muncul saat pembaca menekan aksi wallet tepat ketika wagmi sedang menyambung ulang sesi dompet dari penyimpanan browser.
+- Widget kini hanya memakai koneksi wagmi yang sudah selesai reconnect dan connector-nya benar-benar punya method wallet; selama proses itu berjalan, widget menampilkan state belum terhubung alih-alih memakai connector sementara.
+- Tidak ada perubahan kontrak, alur mint, atau alur unlock.
+
 ## v1.4.88 (URL artikel ganda: tampilkan NFT yang dipetakan registry)
 - Widget kini memprioritaskan registry Litera (alias URL di backend) sebelum pemetaan on-chain, sehingga URL yang pernah dicetak dua kali tetap menampilkan NFT yang benar.
 - Pemetaan on-chain tetap menjadi fallback (termasuk variasi www/non-www); identitas permanen via tokenId/content hash pada embed tidak berubah.

@@ -7,7 +7,7 @@
  * Author URI: https://litera.id
  * Text Domain: litera
  * Domain Path: /languages
- * Version: 1.4.88
+ * Version: 1.4.89
  *
  * @package Litera_Plugin
  */
