@@ -1,5 +1,10 @@
 # Litera WordPress Plugin Release Notes
 
+## v1.4.92 (Tambahkan NFT ke wallet)
+- Setelah unlock, widget menampilkan tombol **Tambahkan ke Wallet** yang meminta wallet menampilkan NFT ERC-1155 via `wallet_watchAsset` (EIP-747) — jalur semi-otomatis karena banyak wallet tidak mengindeks ERC-1155 sendiri.
+- Tombol hanya muncul bila dompet terhubung, memeriksa jaringan (harus Polygon yang sama), dan memberi pesan jelas bila dibatalkan atau wallet tidak mendukung (fallback: import manual kontrak + token ID).
+- Tidak ada perubahan kontrak, alur mint, atau alur unlock.
+
 ## v1.4.91 (Tautan Rarible menuju halaman koleksi)
 - Tautan Rarible kini menuju halaman koleksi Litera, bukan halaman token. Rarible hanya punya halaman token untuk NFT yang sudah terindeks, sehingga banyak NFT Litera berakhir di 404.
 - Polygonscan tetap menunjuk token spesifik sebagai sumber data on-chain.

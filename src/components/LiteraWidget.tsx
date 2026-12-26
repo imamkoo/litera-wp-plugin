@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import packageJson from '../../package.json';
-import { useAccount, useConnect, useDisconnect, useConnectors, useReadContract, useWriteContract, useWaitForTransactionReceipt, useSignMessage } from 'wagmi';
+import { useAccount, useConnect, useDisconnect, useConnectors, useReadContract, useWriteContract, useWaitForTransactionReceipt, useSignMessage, useConnectorClient } from 'wagmi';
 import { usePrivy, useLogout, useLogin, useWallets, useSignMessage as usePrivySignMessage } from '@privy-io/react-auth';
 import { openWeb3ModalSafe, mountWeb3Modal, subscribeWeb3ModalOpen, probeWalletListReachable } from '../web3modal-lazy';
 import { CheckCircle2Icon, AlertCircleIcon, BookOpenIcon, Loader2Icon, ShieldCheckIcon, CopyIcon, LogOutIcon, CheckIcon } from 'lucide-react';
@@ -23,6 +23,7 @@ import { AUTH_SESSION_TTL_ENABLED, AUTH_SESSION_TTL_MS } from '../config/authSes
 import { useAutoLogout } from '../shared/hooks/useAutoLogout';
 import { formatReaderPrice } from '../shared/pricing/readerPrice';
 import { getNftMarketplaceLinks } from '../shared/marketplace/marketplaceLinks';
+import { addNftToWallet, AddNftResult, WatchAssetRequest } from '../shared/marketplace/addNftToWallet';
 import { useLiteToIdr } from '../shared/pricing/useLiteToIdr';
 import { isWagmiConnectionReady } from '../shared/utils/connectorReadiness';
 
@@ -445,7 +446,9 @@ const LiteraWidget: React.FC<LiteraWidgetProps> = ({ tokenId, articleTitle, gene
     connector: wagmiConnector,
     isConnected: isWagmiConnected,
     isReconnecting: isWagmiReconnecting,
+    chainId: wagmiChainId,
   } = useAccount();
+  const { data: connectorClient } = useConnectorClient();
   // Selama reconnect, wagmi masih melaporkan isConnected=true dengan connector
   // hasil rehidrasi storage yang belum punya method wallet (getChainId, dll).
   const isWagmiReady = isWagmiConnectionReady({
@@ -1774,6 +1777,30 @@ Expires: ${expiresAt}`;
 
   const nftDashboardUrl = `https://literaa.xyz/nfts/${nftContractAddress}/${tokenId}${generation === 'legacy' ? '?gen=legacy' : ''}`;
 
+  const [addToWalletState, setAddToWalletState] = useState<AddNftResult | 'adding' | 'idle'>('idle');
+  const [addToWalletNotice, setAddToWalletNotice] = useState<string | null>(null);
+
+  const handleAddToWallet = async () => {
+    if (!connectorClient || addToWalletState === 'adding') return;
+
+    if (wagmiChainId && wagmiChainId !== activeChainId) {
+      setAddToWalletNotice('Ganti jaringan wallet ke Polygon dulu.');
+      return;
+    }
+
+    setAddToWalletNotice(null);
+    setAddToWalletState('adding');
+    const result = await addNftToWallet(connectorClient.request as unknown as WatchAssetRequest, {
+      contractAddress: nftContractAddress,
+      tokenId,
+    });
+    setAddToWalletState(result);
+    if (result === 'rejected') setAddToWalletNotice('Dibatalkan di wallet.');
+    if (result === 'unsupported') setAddToWalletNotice('Wallet belum mendukung. Import manual pakai kontrak + token ID.');
+    if (result === 'failed') setAddToWalletNotice('Gagal. Import manual di wallet.');
+    if (result === 'invalid') setAddToWalletNotice('Data NFT tidak valid.');
+  };
+
   /* ─── Wallet Button (reusable) ─── */
   const renderWalletButton = () => (
     <div style={{ position: 'relative', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -2372,6 +2399,31 @@ Expires: ${expiresAt}`;
             >
               {nftLinks.explorer.label} <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17l9.2-9.2M17 17V8H8"/></svg>
             </a>
+          )}
+          {connectorClient && (
+            <button
+              type="button"
+              onClick={handleAddToWallet}
+              disabled={addToWalletState === 'adding' || addToWalletState === 'added'}
+              style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                color: addToWalletState === 'added' ? '#16a34a' : '#d07954',
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                marginTop: '2px',
+                cursor: addToWalletState === 'adding' || addToWalletState === 'added' ? 'default' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px'
+              }}
+            >
+              {addToWalletState === 'added' ? 'NFT ada di wallet' : addToWalletState === 'adding' ? 'Menambahkan…' : 'Tambahkan ke Wallet'}
+            </button>
+          )}
+          {addToWalletNotice && (
+            <span style={{ fontSize: '10px', color: 'var(--lw-text-muted)', textAlign: 'center' }}>{addToWalletNotice}</span>
           )}
         </div>
         {renderWalletButton()}
