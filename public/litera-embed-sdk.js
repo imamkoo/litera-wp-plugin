@@ -78,6 +78,8 @@
     /**
      * Generate marketplace and block explorer URLs for a Litera NFT token.
      * Marketplace is only available on Polygon mainnet; testnet gets explorer only.
+     * Marketplace points at the collection page: Rarible only has token pages
+     * for tokens it has indexed, and many Litera tokens return 404.
      * @param {string|number} tokenId - Token ID
      * @param {string} [contractAddress] - Optional contract override
      * @returns {{marketplace: string|null, explorer: string|null}}
@@ -87,7 +89,7 @@
       var chainId = this.config.chainId;
       if (chainId === POLYGON_MAINNET_CHAIN_ID) {
         return {
-          marketplace: 'https://rarible.com/token/polygon/' + address + ':' + tokenId,
+          marketplace: 'https://rarible.com/collection/polygon/' + address,
           explorer: 'https://polygonscan.com/token/' + address + '?a=' + tokenId
         };
       }

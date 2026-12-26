@@ -7,7 +7,7 @@ describe('getNftMarketplaceLinks', () => {
     const links = getNftMarketplaceLinks({ chainId: 137, contractAddress: CONTRACT, tokenId: 12 });
     expect(links.marketplace).toEqual({
       label: 'Rarible',
-      url: `https://rarible.com/token/polygon/${CONTRACT}:12`,
+      url: `https://rarible.com/collection/polygon/${CONTRACT}`,
     });
     expect(links.explorer).toEqual({
       label: 'Polygonscan',

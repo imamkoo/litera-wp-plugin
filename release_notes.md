@@ -1,5 +1,10 @@
 # Litera WordPress Plugin Release Notes
 
+## v1.4.91 (Tautan Rarible menuju halaman koleksi)
+- Tautan Rarible kini menuju halaman koleksi Litera, bukan halaman token. Rarible hanya punya halaman token untuk NFT yang sudah terindeks, sehingga banyak NFT Litera berakhir di 404.
+- Polygonscan tetap menunjuk token spesifik sebagai sumber data on-chain.
+- Tidak ada perubahan kontrak, alur mint, atau alur unlock.
+
 ## v1.4.90 (Tautan NFT: Rarible + Polygonscan, langsung ke halaman NFT)
 - Tautan marketplace NFT yang sebelumnya menuju OpenSea kini menuju Rarible (Polygon mainnet), dengan Polygonscan sebagai tautan data on-chain; di testnet hanya Polygonscan yang ditampilkan.
 - Tombol dashboard di widget kini membuka halaman NFT (`/nfts/<kontrak>/<tokenId>`, plus `?gen=legacy` untuk NFT generasi lama), bukan halaman koleksi.

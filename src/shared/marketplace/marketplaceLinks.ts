@@ -24,6 +24,8 @@ const EMPTY: NftMarketplaceLinks = { marketplace: null, explorer: null };
 /**
  * Bangun link marketplace + explorer untuk satu token ERC-1155.
  * Rarible hanya tersedia untuk Polygon mainnet; testnet memakai explorer saja.
+ * Rarible diarahkan ke halaman koleksi, bukan halaman token: halaman token
+ * hanya ada untuk token yang sudah terindeks Rarible (banyak token Litera 404).
  */
 export function getNftMarketplaceLinks(params: {
   chainId?: number;
@@ -42,7 +44,7 @@ export function getNftMarketplaceLinks(params: {
     return {
       marketplace: {
         label: 'Rarible',
-        url: `https://rarible.com/token/polygon/${contractAddress}:${token}`,
+        url: `https://rarible.com/collection/polygon/${contractAddress}`,
       },
       explorer: {
         label: 'Polygonscan',
