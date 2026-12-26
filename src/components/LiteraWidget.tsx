@@ -24,6 +24,7 @@ import { useAutoLogout } from '../shared/hooks/useAutoLogout';
 import { formatReaderPrice } from '../shared/pricing/readerPrice';
 import { getNftMarketplaceLinks } from '../shared/marketplace/marketplaceLinks';
 import { addNftToWallet, AddNftResult, WatchAssetRequest } from '../shared/marketplace/addNftToWallet';
+import { addDisplayNftToWallet } from '../shared/marketplace/displayClaim';
 import { useLiteToIdr } from '../shared/pricing/useLiteToIdr';
 import { isWagmiConnectionReady } from '../shared/utils/connectorReadiness';
 
@@ -1791,9 +1792,51 @@ Expires: ${expiresAt}`;
 
     setAddToWalletNotice(null);
     setAddToWalletState('adding');
+
+    // NFT V2: klaim edisi tampilan ERC-721 secara gasless (holder tanda tangan,
+    // relayer bayar gas) lalu minta wallet menampilkan token ERC-721 tersebut.
+    // NFT legacy tidak punya display contract → tetap ERC-1155 langsung.
+    if (!isLegacy) {
+      if (!address) {
+        setAddToWalletState('idle');
+        setAddToWalletNotice('Hubungkan dompet dulu untuk menambahkan NFT.');
+        return;
+      }
+      const displayResult = await addDisplayNftToWallet({
+        apiBaseUrl: process.env.REACT_APP_BACKEND_URL || LITERA_ORIGIN,
+        articleId: tokenId,
+        address,
+        signMessage: signIntent,
+        walletRequest: connectorClient.request as unknown as WatchAssetRequest,
+      });
+
+      if (displayResult.status === 'added') {
+        setAddToWalletState('added');
+        setAddToWalletNotice(`NFT #${displayResult.claim.displayTokenId} ditambahkan ke wallet.`);
+        return;
+      }
+      if (displayResult.status === 'claim-rejected') {
+        setAddToWalletState('rejected');
+        setAddToWalletNotice(displayResult.message || 'Dibatalkan di wallet.');
+        return;
+      }
+      if (displayResult.status === 'claim-failed') {
+        setAddToWalletState('failed');
+        setAddToWalletNotice(displayResult.message || 'Klaim NFT tampilan gagal. Coba lagi nanti.');
+        return;
+      }
+      setAddToWalletState(displayResult.status as AddNftResult);
+      if (displayResult.status === 'rejected') setAddToWalletNotice('Dibatalkan di wallet.');
+      if (displayResult.status === 'unsupported') setAddToWalletNotice('Wallet belum mendukung. Import manual pakai kontrak + token ID.');
+      if (displayResult.status === 'failed') setAddToWalletNotice('Gagal menampilkan NFT. Import manual di wallet.');
+      if (displayResult.status === 'invalid') setAddToWalletNotice('Data NFT tidak valid.');
+      return;
+    }
+
     const result = await addNftToWallet(connectorClient.request as unknown as WatchAssetRequest, {
       contractAddress: nftContractAddress,
       tokenId,
+      type: 'ERC1155',
     });
     setAddToWalletState(result);
     if (result === 'rejected') setAddToWalletNotice('Dibatalkan di wallet.');

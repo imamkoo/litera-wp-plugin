@@ -27,6 +27,7 @@ export const ENABLE_ECONOMY_V2_ANALYTICS = false;
 export const contractAddress = activeConfig.contractAddress as `0x${string}`;
 export const Erc20Adress = activeConfig.Erc20Adress as `0x${string}`;
 export const Erc1155Adress = activeConfig.Erc1155Adress as `0x${string}`;
+export const DisplayAddress = activeConfig.DisplayAddress as `0x${string}`;
 export const UnlockableAddress = activeConfig.UnlockableAddress as `0x${string}`;
 export const usdtAddress = activeConfig.usdtAddress as `0x${string}`;
 export const activeChainId = activeConfig.chainId;

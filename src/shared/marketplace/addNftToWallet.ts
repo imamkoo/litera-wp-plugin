@@ -1,11 +1,15 @@
 /**
- * Minta wallet menampilkan satu NFT ERC-1155 lewat EIP-747 (wallet_watchAsset).
- * Banyak wallet tidak mengindeks ERC-1155 otomatis, jadi ini jalur "semi-auto"
- * yang paling andal: user cukup menyetujui prompt dari wallet-nya.
+ * Minta wallet menampilkan satu NFT lewat EIP-747 (wallet_watchAsset).
+ * Banyak wallet tidak mengindeks ERC-1155 otomatis (Rabby bahkan menolak tipe
+ * ERC1155), jadi untuk NFT Literasi kita memakai edisi tampilan ERC-721
+ * (LiteraDisplay) yang diterima wallet. Tipe ERC1155 tetap dipertahankan untuk
+ * kompatibilitas/legacy.
  */
 
+export type WatchNftAssetType = 'ERC721' | 'ERC1155';
+
 export interface WatchNftAssetParams {
-  type: 'ERC1155';
+  type: WatchNftAssetType;
   options: {
     address: string;
     tokenId: string;
@@ -22,14 +26,16 @@ const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const TOKEN_ID_RE = /^\d+$/;
 
 /**
- * Susun parameter `wallet_watchAsset` untuk ERC-1155, atau null bila input tidak valid.
+ * Susun parameter `wallet_watchAsset`, atau null bila input tidak valid.
  * tokenId dikirim sebagai string desimal sesuai yang diharapkan wallet.
  */
 export function buildWatchNftAssetParams(params: {
   contractAddress?: string;
   tokenId?: string | number;
+  type?: WatchNftAssetType;
 }): WatchNftAssetParams | null {
   const { contractAddress, tokenId } = params;
+  const type: WatchNftAssetType = params.type || 'ERC721';
 
   if (!contractAddress || !ADDRESS_RE.test(contractAddress)) return null;
   if (tokenId === undefined || tokenId === null) return null;
@@ -37,7 +43,7 @@ export function buildWatchNftAssetParams(params: {
   const token = String(tokenId);
   if (!TOKEN_ID_RE.test(token)) return null;
 
-  return { type: 'ERC1155', options: { address: contractAddress, tokenId: token } };
+  return { type, options: { address: contractAddress, tokenId: token } };
 }
 
 /** Terjemahkan error wallet (EIP-1193) menjadi hasil yang bisa ditampilkan UI. */
@@ -54,7 +60,7 @@ export function classifyWatchAssetError(error: unknown): AddNftResult {
  */
 export async function addNftToWallet(
   request: WatchAssetRequest,
-  params: { contractAddress?: string; tokenId?: string | number },
+  params: { contractAddress?: string; tokenId?: string | number; type?: WatchNftAssetType },
 ): Promise<AddNftResult> {
   const watchParams = buildWatchNftAssetParams(params);
   if (!watchParams) return 'invalid';
