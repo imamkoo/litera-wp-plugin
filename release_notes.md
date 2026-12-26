@@ -1,5 +1,11 @@
 # Litera WordPress Plugin Release Notes
 
+## v1.4.90 (Tautan NFT: Rarible + Polygonscan, langsung ke halaman NFT)
+- Tautan marketplace NFT yang sebelumnya menuju OpenSea kini menuju Rarible (Polygon mainnet), dengan Polygonscan sebagai tautan data on-chain; di testnet hanya Polygonscan yang ditampilkan.
+- Tombol dashboard di widget kini membuka halaman NFT (`/nfts/<kontrak>/<tokenId>`, plus `?gen=legacy` untuk NFT generasi lama), bukan halaman koleksi.
+- SDK embed punya `getTokenLinks()` baru; `getOpenSeaUrl()` tetap ada sebagai API lama (deprecated).
+- Tidak ada perubahan kontrak, alur mint, atau alur unlock.
+
 ## v1.4.89 (Reconnect dompet tidak lagi berakhir error)
 - Memperbaiki error `connector.getChainId is not a function` yang muncul saat pembaca menekan aksi wallet tepat ketika wagmi sedang menyambung ulang sesi dompet dari penyimpanan browser.
 - Widget kini hanya memakai koneksi wagmi yang sudah selesai reconnect dan connector-nya benar-benar punya method wallet; selama proses itu berjalan, widget menampilkan state belum terhubung alih-alih memakai connector sementara.

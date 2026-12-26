@@ -16,13 +16,13 @@ import {
   erc1155ABI,
   Erc20Adress,
   erc20ABI,
-  activeNetworkName,
   activeChainId
 } from '../shared/contracts/ContractConfig';
 import { LITERA_ORIGIN, isPrivyOriginAllowed } from '../config';
 import { AUTH_SESSION_TTL_ENABLED, AUTH_SESSION_TTL_MS } from '../config/authSession';
 import { useAutoLogout } from '../shared/hooks/useAutoLogout';
 import { formatReaderPrice } from '../shared/pricing/readerPrice';
+import { getNftMarketplaceLinks } from '../shared/marketplace/marketplaceLinks';
 import { useLiteToIdr } from '../shared/pricing/useLiteToIdr';
 import { isWagmiConnectionReady } from '../shared/utils/connectorReadiness';
 
@@ -1766,10 +1766,13 @@ Expires: ${expiresAt}`;
     }
   }, [isUnlockSuccess]);
 
-  const getOpenSeaUrl = () => {
-    const baseUrl = activeNetworkName === 'MAINNET' ? 'https://opensea.io/assets/matic' : 'https://testnets.opensea.io/assets/amoy';
-    return `${baseUrl}/${Erc1155Adress}/${tokenId}`;
-  };
+  const nftLinks = getNftMarketplaceLinks({
+    chainId: activeChainId,
+    contractAddress: nftContractAddress,
+    tokenId,
+  });
+
+  const nftDashboardUrl = `https://literaa.xyz/nfts/${nftContractAddress}/${tokenId}${generation === 'legacy' ? '?gen=legacy' : ''}`;
 
   /* ─── Wallet Button (reusable) ─── */
   const renderWalletButton = () => (
@@ -2265,7 +2268,7 @@ Expires: ${expiresAt}`;
           </div>
           <LiteraButton href={unlockedContent.content}>Buka Konten Eksklusif</LiteraButton>
           <div style={{ display: 'flex', gap: '10px', width: '100%', marginTop: '10px' }}>
-            <LiteraButton variant="outline" href="https://literaa.xyz/mynft">Buka Dashboard</LiteraButton>
+            <LiteraButton variant="outline" href={nftDashboardUrl}>Lihat NFT</LiteraButton>
             {sponsorUrl && sponsorUrl.length > 5 && (
               <LiteraButton variant="secondary" href={sponsorUrl}>{sponsorLabel || 'Pelajari Lebih Lanjut'}</LiteraButton>
             )}
@@ -2337,8 +2340,8 @@ Expires: ${expiresAt}`;
         </p>
 
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-          <LiteraButton href="https://literaa.xyz/mynft" fullWidth={false}>
-            Buka Koleksi di Dashboard
+          <LiteraButton href={nftDashboardUrl} fullWidth={false}>
+            Lihat NFT di Dashboard
           </LiteraButton>
           {sponsorUrl && sponsorUrl.length > 5 && (
             <a
@@ -2350,14 +2353,26 @@ Expires: ${expiresAt}`;
               {sponsorLabel || 'Kunjungi Halaman Terkait'} <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17l9.2-9.2M17 17V8H8"/></svg>
             </a>
           )}
-          <a
-            href={getOpenSeaUrl()}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ fontSize: '11px', color: 'var(--lw-text-muted)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}
-          >
-            Lihat data blockchain (OpenSea) <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17l9.2-9.2M17 17V8H8"/></svg>
-          </a>
+          {nftLinks.marketplace && (
+            <a
+              href={nftLinks.marketplace.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: '11px', color: 'var(--lw-text-muted)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}
+            >
+              {nftLinks.marketplace.label} <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17l9.2-9.2M17 17V8H8"/></svg>
+            </a>
+          )}
+          {nftLinks.explorer && (
+            <a
+              href={nftLinks.explorer.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: '11px', color: 'var(--lw-text-muted)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}
+            >
+              {nftLinks.explorer.label} <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17l9.2-9.2M17 17V8H8"/></svg>
+            </a>
+          )}
         </div>
         {renderWalletButton()}
         <PoweredByLitera />

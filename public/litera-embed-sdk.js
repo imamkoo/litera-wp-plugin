@@ -12,6 +12,8 @@
   var DEFAULT_CDN = 'https://cdn.literaa.xyz/';
   var DEFAULT_API = 'https://literaa.xyz';
   var ERC1155_CONTRACT = '0x753b9F10ACF325310323C86b8BdD1C5A1C00691c';
+  var POLYGON_MAINNET_CHAIN_ID = 137;
+  var POLYGON_AMOY_CHAIN_ID = 80002;
 
   return {
     config: {
@@ -74,7 +76,33 @@
     },
 
     /**
+     * Generate marketplace and block explorer URLs for a Litera NFT token.
+     * Marketplace is only available on Polygon mainnet; testnet gets explorer only.
+     * @param {string|number} tokenId - Token ID
+     * @param {string} [contractAddress] - Optional contract override
+     * @returns {{marketplace: string|null, explorer: string|null}}
+     */
+    getTokenLinks: function (tokenId, contractAddress) {
+      var address = contractAddress || this.config.contractAddress;
+      var chainId = this.config.chainId;
+      if (chainId === POLYGON_MAINNET_CHAIN_ID) {
+        return {
+          marketplace: 'https://rarible.com/token/polygon/' + address + ':' + tokenId,
+          explorer: 'https://polygonscan.com/token/' + address + '?a=' + tokenId
+        };
+      }
+      if (chainId === POLYGON_AMOY_CHAIN_ID) {
+        return {
+          marketplace: null,
+          explorer: 'https://amoy.polygonscan.com/token/' + address + '?a=' + tokenId
+        };
+      }
+      return { marketplace: null, explorer: null };
+    },
+
+    /**
      * Generate canonical OpenSea URL for a given Litera NFT token
+     * @deprecated OpenSea links are no longer used by Litera; prefer getTokenLinks()
      * @param {string|number} tokenId - Token ID on Polygon Mainnet
      * @param {string} [contractAddress] - Optional contract override
      * @returns {string} OpenSea URL
