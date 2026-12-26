@@ -1,5 +1,10 @@
 # Litera WordPress Plugin Release Notes
 
+## v1.4.93 (Gambar NFT tampil: gateway IPFS port 443)
+- Gateway IPFS untuk menampilkan gambar/avatar dipindah ke `https://ipfs.literaa.xyz/ipfs` (port 443). Port 8443 memakai sertifikat self-signed sehingga browser/wallet menolak memuat gambar.
+- URL gateway port lama yang tersimpan di metadata NFT dinormalisasi saat ditampilkan; API upload `/api/v0/add` tetap di 8443.
+- Tidak ada perubahan kontrak, alur mint, atau alur unlock.
+
 ## v1.4.92 (Tambahkan NFT ke wallet)
 - Setelah unlock, widget menampilkan tombol **Tambahkan ke Wallet** yang meminta wallet menampilkan NFT ERC-1155 via `wallet_watchAsset` (EIP-747) — jalur semi-otomatis karena banyak wallet tidak mengindeks ERC-1155 sendiri.
 - Tombol hanya muncul bila dompet terhubung, memeriksa jaringan (harus Polygon yang sama), dan memberi pesan jelas bila dibatalkan atau wallet tidak mendukung (fallback: import manual kontrak + token ID).

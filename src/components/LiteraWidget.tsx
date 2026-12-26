@@ -35,7 +35,7 @@ interface LiteraWidgetProps {
 }
 
 const IPFS_GATEWAYS = [
-  'https://ipfs.literaa.xyz:8443/ipfs',
+  'https://ipfs.literaa.xyz/ipfs',
   'https://gateway.pinata.cloud/ipfs',
   'https://cloudflare-ipfs.com/ipfs',
   'https://ipfs.io/ipfs',
@@ -46,12 +46,13 @@ const IPFS_GATEWAY = IPFS_GATEWAYS[0];
 
 const formatIpfsUrl = (url: string | undefined): string => {
   if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    return url;
+  const normalized = url.replace('https://ipfs.literaa.xyz:8443', 'https://ipfs.literaa.xyz');
+  if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
+    return normalized;
   }
-  if (url.startsWith('ipfs://')) return `${IPFS_GATEWAYS[0]}/${url.replace('ipfs://', '')}`;
-  if (url.startsWith('Qm') || url.startsWith('bafy')) return `${IPFS_GATEWAYS[0]}/${url}`;
-  return url;
+  if (normalized.startsWith('ipfs://')) return `${IPFS_GATEWAYS[0]}/${normalized.replace('ipfs://', '')}`;
+  if (normalized.startsWith('Qm') || normalized.startsWith('bafy')) return `${IPFS_GATEWAYS[0]}/${normalized}`;
+  return normalized;
 };
 
 /* ═══════════════════════════════════════════════════════
