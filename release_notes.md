@@ -1,5 +1,10 @@
 # Litera WordPress Plugin Release Notes
 
+## v1.4.95 (LiteraDisplay V2)
+- Widget kini memakai kontrak edisi tampilan **LiteraDisplay V2** `0xc6306c64f1456BB07FD7E0Dd31CEAe6875B71aCF` untuk klaim gasless dan tombol **Tambahkan ke Wallet**.
+- NFT edisi tampilan lama di kontrak V1 tetap aman dan tidak dimigrasi; kepemilikan tidak berubah.
+- Tidak ada perubahan alur mint atau unlock.
+
 ## v1.4.94 (Import manual + detail error wallet)
 - Bila klaim edisi tampilan berhasil tetapi wallet menolak `wallet_watchAsset`, widget kini menampilkan panel **Import manual ke wallet** berisi alamat kontrak ERC-721, token ID, tombol salin, link Polygonscan, dan pesan error asli wallet (termasuk kode).
 - Pesan kegagalan watchAsset kini menjelaskan penyebab yang dikenali: akun terpilih bukan pemilik, verifikasi kepemilikan gagal (jaringan/RPC), atau wallet belum mendukung ERC-721 watchAsset.
