@@ -1,7 +1,9 @@
 import {
   addNftToWallet,
+  addNftToWalletDetailed,
   buildWatchNftAssetParams,
   classifyWatchAssetError,
+  extractWatchAssetError,
   WatchAssetRequest,
 } from './addNftToWallet';
 
@@ -82,5 +84,77 @@ describe('addNftToWallet', () => {
   it('mengklasifikasikan penolakan user', async () => {
     const request = jest.fn().mockRejectedValue({ code: 4001 }) as unknown as WatchAssetRequest;
     await expect(addNftToWallet(request, { contractAddress: DISPLAY, tokenId: 5 })).resolves.toBe('rejected');
+  });
+});
+
+describe('extractWatchAssetError', () => {
+  it('membuka bungkus viem (code -1, cause asli ada di dalam)', () => {
+    const wrapped = Object.assign(new Error('An unknown RPC error occurred.'), {
+      code: -1,
+      name: 'UnknownRpcError',
+      cause: Object.assign(new Error('Suggested NFT is not owned by the selected account'), {
+        code: -32000,
+      }),
+    });
+    expect(extractWatchAssetError(wrapped)).toMatchObject({
+      code: -32000,
+      message: 'Suggested NFT is not owned by the selected account',
+    });
+  });
+
+  it('meneruskan kode & pesan provider tanpa bungkus', () => {
+    expect(
+      extractWatchAssetError({
+        code: -32002,
+        message:
+          'Unable to verify ownership. Possibly because the standard is not supported or the user\'s currently selected network does not match the chain of the asset in question.',
+      }),
+    ).toMatchObject({ code: -32002 });
+  });
+
+  it('tidak menganggap code -1 sebagai kode asli', () => {
+    expect(extractWatchAssetError({ code: -1, message: 'boom' })).toEqual({
+      code: undefined,
+      name: undefined,
+      message: 'boom',
+    });
+  });
+});
+
+describe('addNftToWalletDetailed', () => {
+  it('mengembalikan saran saat akun terpilih bukan pemilik', async () => {
+    const error = Object.assign(new Error('An unknown RPC error occurred.'), {
+      code: -1,
+      cause: Object.assign(new Error('Suggested NFT is not owned by the selected account'), {
+        code: -32000,
+      }),
+    });
+    const request = jest.fn().mockRejectedValue(error) as unknown as WatchAssetRequest;
+    const attempt = await addNftToWalletDetailed(request, { contractAddress: DISPLAY, tokenId: 5 });
+    expect(attempt.result).toBe('failed');
+    expect(attempt.error?.code).toBe(-32000);
+    expect(attempt.error?.hint).toMatch(/bukan pemilik NFT ini/);
+  });
+
+  it('menandai unsupported untuk pesan method not found', async () => {
+    const request = jest.fn().mockRejectedValue(new Error('Method not found')) as unknown as WatchAssetRequest;
+    const attempt = await addNftToWalletDetailed(request, { contractAddress: DISPLAY, tokenId: 5 });
+    expect(attempt.result).toBe('unsupported');
+    expect(attempt.error?.hint).toMatch(/belum mendukung/);
+  });
+
+  it('tidak mengarang error saat wallet mengembalikan false', async () => {
+    const request = jest.fn().mockResolvedValue(false) as unknown as WatchAssetRequest;
+    const attempt = await addNftToWalletDetailed(request, { contractAddress: DISPLAY, tokenId: 5 });
+    expect(attempt.result).toBe('failed');
+    expect(attempt.error?.message).toMatch(/false/);
+  });
+
+  it('meneruskan detail penolakan user tanpa saran import manual', async () => {
+    const request = jest.fn().mockRejectedValue({ code: 4001, message: 'User denied' }) as unknown as WatchAssetRequest;
+    const attempt = await addNftToWalletDetailed(request, { contractAddress: DISPLAY, tokenId: 5 });
+    expect(attempt.result).toBe('rejected');
+    expect(attempt.error?.code).toBe(4001);
+    expect(attempt.error?.hint).toBeUndefined();
   });
 });

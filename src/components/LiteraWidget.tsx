@@ -23,7 +23,7 @@ import { AUTH_SESSION_TTL_ENABLED, AUTH_SESSION_TTL_MS } from '../config/authSes
 import { useAutoLogout } from '../shared/hooks/useAutoLogout';
 import { formatReaderPrice } from '../shared/pricing/readerPrice';
 import { getNftMarketplaceLinks } from '../shared/marketplace/marketplaceLinks';
-import { addNftToWallet, AddNftResult, WatchAssetRequest } from '../shared/marketplace/addNftToWallet';
+import { addNftToWalletDetailed, AddNftResult, WatchAssetErrorInfo, WatchAssetRequest } from '../shared/marketplace/addNftToWallet';
 import { addDisplayNftToWallet } from '../shared/marketplace/displayClaim';
 import { useLiteToIdr } from '../shared/pricing/useLiteToIdr';
 import { isWagmiConnectionReady } from '../shared/utils/connectorReadiness';
@@ -1781,6 +1781,12 @@ Expires: ${expiresAt}`;
 
   const [addToWalletState, setAddToWalletState] = useState<AddNftResult | 'adding' | 'idle'>('idle');
   const [addToWalletNotice, setAddToWalletNotice] = useState<string | null>(null);
+  const [manualImport, setManualImport] = useState<{
+    contract: string;
+    tokenId: string;
+    error?: WatchAssetErrorInfo;
+  } | null>(null);
+  const [copiedField, setCopiedField] = useState<'contract' | 'tokenId' | null>(null);
 
   const handleAddToWallet = async () => {
     if (!connectorClient || addToWalletState === 'adding') return;
@@ -1792,6 +1798,8 @@ Expires: ${expiresAt}`;
 
     setAddToWalletNotice(null);
     setAddToWalletState('adding');
+    setManualImport(null);
+    setCopiedField(null);
 
     // NFT V2: klaim edisi tampilan ERC-721 secara gasless (holder tanda tangan,
     // relayer bayar gas) lalu minta wallet menampilkan token ERC-721 tersebut.
@@ -1828,21 +1836,47 @@ Expires: ${expiresAt}`;
       setAddToWalletState(displayResult.status as AddNftResult);
       if (displayResult.status === 'rejected') setAddToWalletNotice('Dibatalkan di wallet.');
       if (displayResult.status === 'unsupported') setAddToWalletNotice('Wallet belum mendukung. Import manual pakai kontrak + token ID.');
-      if (displayResult.status === 'failed') setAddToWalletNotice('Gagal menampilkan NFT. Import manual di wallet.');
+      if (displayResult.status === 'failed') setAddToWalletNotice(displayResult.watchError?.hint || 'Gagal menampilkan NFT. Import manual di wallet.');
       if (displayResult.status === 'invalid') setAddToWalletNotice('Data NFT tidak valid.');
+      if (displayResult.status !== 'invalid' && displayResult.claim) {
+        setManualImport({
+          contract: displayResult.claim.displayContract,
+          tokenId: displayResult.claim.displayTokenId,
+          error: displayResult.watchError,
+        });
+      }
       return;
     }
 
-    const result = await addNftToWallet(connectorClient.request as unknown as WatchAssetRequest, {
+    const legacyAttempt = await addNftToWalletDetailed(connectorClient.request as unknown as WatchAssetRequest, {
       contractAddress: nftContractAddress,
       tokenId,
       type: 'ERC1155',
     });
+    const result = legacyAttempt.result;
     setAddToWalletState(result);
     if (result === 'rejected') setAddToWalletNotice('Dibatalkan di wallet.');
     if (result === 'unsupported') setAddToWalletNotice('Wallet belum mendukung. Import manual pakai kontrak + token ID.');
-    if (result === 'failed') setAddToWalletNotice('Gagal. Import manual di wallet.');
+    if (result === 'failed') setAddToWalletNotice(legacyAttempt.error?.hint || 'Gagal. Import manual di wallet.');
     if (result === 'invalid') setAddToWalletNotice('Data NFT tidak valid.');
+    if (result !== 'added' && result !== 'invalid') {
+      setManualImport({
+        contract: nftContractAddress || '',
+        tokenId: String(tokenId || ''),
+        error: legacyAttempt.error,
+      });
+    }
+  };
+
+  const copyManualImportField = async (field: 'contract' | 'tokenId', value: string) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField((current) => (current === field ? null : current)), 1500);
+    } catch {
+      // clipboard tidak tersedia — user bisa menyalin manual
+    }
   };
 
   /* ─── Wallet Button (reusable) ─── */
@@ -2468,6 +2502,107 @@ Expires: ${expiresAt}`;
           )}
           {addToWalletNotice && (
             <span style={{ fontSize: '10px', color: 'var(--lw-text-muted)', textAlign: 'center' }}>{addToWalletNotice}</span>
+          )}
+          {manualImport && manualImport.contract && manualImport.tokenId && (
+            <details
+              style={{
+                width: '100%',
+                maxWidth: '320px',
+                marginTop: '4px',
+                borderRadius: '10px',
+                border: '1px solid var(--lw-border, rgba(0,0,0,0.1))',
+                background: 'var(--lw-surface-2, rgba(0,0,0,0.03))',
+                padding: '8px 10px',
+                textAlign: 'left',
+              }}
+            >
+              <summary
+                style={{
+                  cursor: 'pointer',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: 'var(--lw-text)',
+                  listStylePosition: 'inside',
+                }}
+              >
+                Import manual ke wallet (kontrak + token ID)
+              </summary>
+              <p style={{ fontSize: '10px', color: 'var(--lw-text-muted)', margin: '6px 0 0', lineHeight: 1.5 }}>
+                Token tampilan ERC-721 sudah tercatat milikmu. Di wallet: Import NFT → jaringan Polygon → tempel data ini.
+              </p>
+              {([
+                { field: 'contract' as const, label: 'Kontrak', value: manualImport.contract },
+                { field: 'tokenId' as const, label: 'Token ID', value: manualImport.tokenId },
+              ]).map((item) => (
+                <div
+                  key={item.field}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '6px',
+                    marginTop: '6px',
+                    padding: '5px 7px',
+                    borderRadius: '7px',
+                    background: 'var(--lw-surface, #fff)',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--lw-text-muted)' }}>
+                      {item.label}
+                    </div>
+                    <div style={{ fontSize: '10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', color: 'var(--lw-text)', wordBreak: 'break-all' }}>
+                      {item.value}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Salin ${item.label}`}
+                    onClick={() => copyManualImportField(item.field, item.value)}
+                    style={{
+                      flexShrink: 0,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      padding: '4px 7px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      background: 'rgba(208,121,84,0.12)',
+                      color: '#b86644',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {copiedField === item.field ? <CheckIcon size={11} /> : <CopyIcon size={11} />}
+                    {copiedField === item.field ? 'Tersalin' : 'Salin'}
+                  </button>
+                </div>
+              ))}
+              {manualImport.error && (
+                <p style={{ fontSize: '10px', color: '#b45309', margin: '6px 0 0', lineHeight: 1.5, wordBreak: 'break-word' }}>
+                  Error wallet: {manualImport.error.message || manualImport.error.name || 'tanpa pesan'}
+                  {manualImport.error.code !== undefined ? ` (kode ${manualImport.error.code})` : ''}
+                </p>
+              )}
+              {address && (
+                <p style={{ fontSize: '10px', color: 'var(--lw-text-muted)', margin: '4px 0 0', lineHeight: 1.5 }}>
+                  Pastikan akun <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{address}</span> yang dipilih di wallet adalah pemiliknya.
+                </p>
+              )}
+              <a
+                href={
+                  activeChainId === 80002
+                    ? `https://amoy.polygonscan.com/token/${manualImport.contract}?a=${manualImport.tokenId}`
+                    : `https://polygonscan.com/token/${manualImport.contract}?a=${manualImport.tokenId}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: 'inline-block', fontSize: '10px', fontWeight: 700, color: '#b86644', marginTop: '6px' }}
+              >
+                Cek token di Polygonscan ↗
+              </a>
+            </details>
           )}
         </div>
         {renderWalletButton()}

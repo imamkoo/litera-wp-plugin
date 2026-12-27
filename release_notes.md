@@ -1,5 +1,11 @@
 # Litera WordPress Plugin Release Notes
 
+## v1.4.94 (Import manual + detail error wallet)
+- Bila klaim edisi tampilan berhasil tetapi wallet menolak `wallet_watchAsset`, widget kini menampilkan panel **Import manual ke wallet** berisi alamat kontrak ERC-721, token ID, tombol salin, link Polygonscan, dan pesan error asli wallet (termasuk kode).
+- Pesan kegagalan watchAsset kini menjelaskan penyebab yang dikenali: akun terpilih bukan pemilik, verifikasi kepemilikan gagal (jaringan/RPC), atau wallet belum mendukung ERC-721 watchAsset.
+- Berlaku untuk edisi tampilan (V2) maupun NFT legacy (ERC-1155).
+- Tidak ada perubahan kontrak, alur mint, atau alur unlock.
+
 ## v1.4.93 (Gambar NFT tampil: gateway IPFS port 443)
 - Gateway IPFS untuk menampilkan gambar/avatar dipindah ke `https://ipfs.literaa.xyz/ipfs` (port 443). Port 8443 memakai sertifikat self-signed sehingga browser/wallet menolak memuat gambar.
 - URL gateway port lama yang tersimpan di metadata NFT dinormalisasi saat ditampilkan; API upload `/api/v0/add` tetap di 8443.

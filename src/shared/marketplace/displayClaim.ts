@@ -6,8 +6,9 @@
  * diminta menampilkan token ERC-721 hasil klaim lewat `wallet_watchAsset`.
  */
 import {
-  addNftToWallet,
+  addNftToWalletDetailed,
   AddNftResult,
+  WatchAssetErrorInfo,
   WatchAssetRequest,
 } from './addNftToWallet';
 
@@ -136,7 +137,14 @@ export interface AddDisplayToWalletParams extends ClaimDisplayParams {
 
 export type AddDisplayToWalletResult =
   | { status: 'added'; claim: DisplayClaimResult }
-  | { status: Exclude<AddNftResult, 'added'> | 'claim-rejected' | 'claim-failed'; message?: string };
+  | {
+      status: Exclude<AddNftResult, 'added'> | 'claim-rejected' | 'claim-failed';
+      message?: string;
+      /** Klaim sudah sukses on-chain (token sudah dimiliki) walau watchAsset gagal. */
+      claim?: DisplayClaimResult;
+      /** Detail error asli wallet saat watchAsset gagal. */
+      watchError?: WatchAssetErrorInfo;
+    };
 
 /**
  * Alur tombol "Tambahkan ke Wallet":
@@ -159,14 +167,14 @@ export async function addDisplayNftToWallet(
     return { status: 'claim-failed', message: 'Klaim NFT tampilan gagal.' };
   }
 
-  const watchResult = await addNftToWallet(params.walletRequest, {
+  const watchAttempt = await addNftToWalletDetailed(params.walletRequest, {
     contractAddress: claim.displayContract,
     tokenId: claim.displayTokenId,
     type: 'ERC721',
   });
 
-  if (watchResult === 'added') {
+  if (watchAttempt.result === 'added') {
     return { status: 'added', claim };
   }
-  return { status: watchResult };
+  return { status: watchAttempt.result, claim, watchError: watchAttempt.error };
 }

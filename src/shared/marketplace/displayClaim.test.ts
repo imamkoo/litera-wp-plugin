@@ -168,4 +168,20 @@ describe('addDisplayNftToWallet', () => {
       status: 'rejected',
     });
   });
+
+  it('menyertakan klaim sukses + detail error wallet saat watchAsset gagal', async () => {
+    const watchError = Object.assign(new Error('An unknown RPC error occurred.'), {
+      code: -1,
+      cause: Object.assign(new Error('Suggested NFT is not owned by the selected account'), {
+        code: -32000,
+      }),
+    });
+    const walletRequest = jest.fn().mockRejectedValue(watchError) as unknown as WatchAssetRequest;
+    const res = await addDisplayNftToWallet({ ...baseParams(), walletRequest });
+    expect(res).toMatchObject({
+      status: 'failed',
+      claim: { displayContract: DISPLAY, displayTokenId: '2' },
+      watchError: { code: -32000 },
+    });
+  });
 });
