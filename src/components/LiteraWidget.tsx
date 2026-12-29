@@ -27,10 +27,12 @@ import { addNftToWalletDetailed, AddNftResult, WatchAssetErrorInfo, WatchAssetRe
 import { addDisplayNftToWallet } from '../shared/marketplace/displayClaim';
 import { useLiteToIdr } from '../shared/pricing/useLiteToIdr';
 import { isWagmiConnectionReady } from '../shared/utils/connectorReadiness';
+import AuthorClaimPrompt from './AuthorClaimPrompt';
 
 interface LiteraWidgetProps {
   tokenId: number;
   articleTitle?: string;
+  articleUrl?: string;
   generation?: 'v2' | 'legacy';
   contractAddress?: string;
 }
@@ -439,7 +441,7 @@ const NftSpecimenCard: React.FC<{
   );
 };
 
-const LiteraWidget: React.FC<LiteraWidgetProps> = ({ tokenId, articleTitle, generation = 'v2', contractAddress: legacyContractAddress }) => {
+const LiteraWidget: React.FC<LiteraWidgetProps> = ({ tokenId, articleTitle, articleUrl, generation = 'v2', contractAddress: legacyContractAddress }) => {
   // Kurs sisi pembaca (IDR). null = belum ditetapkan → label netral, bukan LITE.
   const liteToIdr = useLiteToIdr();
   // --- Wagmi & Privy Auth Hooks ---
@@ -2931,6 +2933,9 @@ Expires: ${expiresAt}`;
           {sponsorLabel || 'Pelajari Lebih Lanjut'} <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17l9.2-9.2M17 17V8H8"/></svg>
         </a>
       )}
+
+      {/* Klaim penulis: hanya tampil bila domain belum punya wallet penulis. */}
+      {articleUrl && <AuthorClaimPrompt articleUrl={articleUrl} variant="banner" />}
 
       {/* Wallet + Branding */}
       {renderWalletButton()}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './App.css';
 import LiteraWidget from './components/LiteraWidget';
+import AuthorClaimPrompt from './components/AuthorClaimPrompt';
 import { useReadContract, useAccount } from 'wagmi';
 import { contractABI, contractAddress, activeChainId, activeNetworkName } from './shared/contracts/ContractConfig';
 import { openWeb3ModalSafe } from './web3modal-lazy';
@@ -434,11 +435,15 @@ function App() {
   if (isChainDone && !isResolving && resolveAttempted && tokenId === 0 && !resolvedData) {
     return (
       <div className="App">
-        <div className="flex justify-center items-center p-6 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-300 dark:border-slate-600 my-8 shadow-sm transition-colors duration-500">
-           <div className="flex items-center gap-3">
-             <svg className="w-5 h-5 text-slate-600 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
-             <p className="text-slate-700 dark:text-slate-200 font-semibold text-sm tracking-wide">Artikel ini belum diterbitkan sebagai NFT di Litera.</p>
+        <div className="flex flex-col p-6 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-300 dark:border-slate-600 my-8 shadow-sm transition-colors duration-500">
+           <div className="flex items-start gap-3">
+             <svg className="w-5 h-5 mt-0.5 text-slate-600 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
+             <div>
+               <p className="text-slate-700 dark:text-slate-200 font-semibold text-sm tracking-wide">Artikel ini belum diterbitkan sebagai NFT di Litera.</p>
+               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Pembaca belum bisa mencetak NFT sampai publisher mendaftarkan artikel ini di Litera.</p>
+             </div>
            </div>
+           <AuthorClaimPrompt articleUrl={permalink} variant="card" />
         </div>
         <PoweredByLitera />
       </div>
@@ -454,6 +459,7 @@ function App() {
       <LiteraWidget 
         tokenId={finalTokenId} 
         articleTitle={articleTitle} 
+        articleUrl={permalink}
         generation={generation}
         contractAddress={resolvedData?.contract}
       />

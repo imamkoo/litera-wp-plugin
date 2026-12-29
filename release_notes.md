@@ -1,5 +1,11 @@
 # Litera WordPress Plugin Release Notes
 
+## v1.4.96 (Klaim penulis)
+- Widget menampilkan ajakan **"Saya penulis artikel ini"** bila domain artikel belum punya wallet penulis terdaftar: di kartu "belum ber-NFT" maupun banner di bawah widget yang sudah terbit.
+- Klik membuka popup klaim `literaa.xyz/widget-auth` (desktop) atau redirect (mobile, kembali dengan `lite_claim=ok`). Penulis memasukkan kode klaim sekali pakai dari admin Litera, lalu wallet-nya tercatat sebagai penerima reward penulis untuk domain itu.
+- Klaim tidak pernah memblokir pembaca: tanpa klaim, reward tetap diteruskan ke publisher dan mint NFT pembaca berjalan seperti biasa.
+- Tidak ada perubahan kontrak, alur mint, atau alur unlock.
+
 ## v1.4.95 (LiteraDisplay V2)
 - Widget kini memakai kontrak edisi tampilan **LiteraDisplay V2** `0xc6306c64f1456BB07FD7E0Dd31CEAe6875B71aCF` untuk klaim gasless dan tombol **Tambahkan ke Wallet**.
 - NFT edisi tampilan lama di kontrak V1 tetap aman dan tidak dimigrasi; kepemilikan tidak berubah.
