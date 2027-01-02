@@ -1,5 +1,11 @@
 # Litera WordPress Plugin Release Notes
 
+## v1.4.97 (Pokok Pikiran)
+- Sebelum mint, pembaca wajib mengisi **Pokok Pikiran** singkat (20–1000 karakter) bila syarat ini diaktifkan publisher untuk artikel tersebut.
+- Alur widget: Pokok Pikiran → Kuis (bila aktif) → Mint. Jika syarat Pokok Pikiran dimatikan atau wallet sudah pernah mengisi, langkah ini dilewati.
+- Isian ditandatangani wallet pembaca dan disimpan per wallet per artikel; publisher dapat melihat daftar isiannya di dashboard.
+- Tidak ada perubahan kontrak, alur mint, atau alur unlock.
+
 ## v1.4.96 (Klaim penulis)
 - Widget menampilkan ajakan **"Saya penulis artikel ini"** bila domain artikel belum punya wallet penulis terdaftar: di kartu "belum ber-NFT" maupun banner di bawah widget yang sudah terbit.
 - Klik membuka popup klaim `literaa.xyz/widget-auth` (desktop) atau redirect (mobile, kembali dengan `lite_claim=ok`). Penulis memasukkan kode klaim sekali pakai dari admin Litera, lalu wallet-nya tercatat sebagai penerima reward penulis untuk domain itu.

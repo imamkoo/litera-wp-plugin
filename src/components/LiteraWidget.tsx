@@ -647,12 +647,19 @@ const LiteraWidget: React.FC<LiteraWidgetProps> = ({ tokenId, articleTitle, arti
   const [articleCid, setArticleCid] = useState<string | null>(null);
 
   // --- Quiz & Auth States ---
-  const [step, setStep] = useState<'idle' | 'checking_auth' | 'quiz_intro' | 'quiz_active' | 'quiz_evaluating' | 'quiz_result' | 'mint_ready' | 'minting' | 'receipt' | 'error'>('idle');
+  const [step, setStep] = useState<'idle' | 'checking_auth' | 'pokok_pikiran' | 'quiz_intro' | 'quiz_active' | 'quiz_evaluating' | 'quiz_result' | 'mint_ready' | 'minting' | 'receipt' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [questions, setQuestions] = useState<any[]>([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [quizResult, setQuizResult] = useState<any | null>(null);
+
+  // --- Pokok Pikiran States ---
+  const [pokokText, setPokokText] = useState('');
+  const [pokokSubmitting, setPokokSubmitting] = useState(false);
+  const [pokokError, setPokokError] = useState('');
+  const [pokokMinLength, setPokokMinLength] = useState(20);
+  const [pokokMaxLength, setPokokMaxLength] = useState(1000);
 
   // --- Derived Auth & Contract Values ---
   const embeddedWallet = (privyUser?.linkedAccounts?.find((a: any) => a.type === 'wallet') as any)?.address;
@@ -1376,12 +1383,113 @@ const LiteraWidget: React.FC<LiteraWidgetProps> = ({ tokenId, articleTitle, arti
     fetchDomainSponsor();
   }, []);
 
+  const verifyPokokPikiranGate = async (): Promise<boolean> => {
+    if (!tokenId || !address) return true;
+    try {
+      const apiUrl = process.env.REACT_APP_BACKEND_URL || LITERA_ORIGIN;
+      const configRes = await axios.get(`${apiUrl}/api/v1/pokok-pikiran/token/${tokenId}`);
+      const config = configRes.data?.data || configRes.data;
+      if (!config || !config.enabled) {
+        return true;
+      }
+
+      setPokokMinLength(typeof config.minLength === 'number' ? config.minLength : 20);
+      setPokokMaxLength(typeof config.maxLength === 'number' ? config.maxLength : 1000);
+
+      const statusRes = await axios.get(`${apiUrl}/api/v1/pokok-pikiran/token/${tokenId}/status/${address}`);
+      const statusData = statusRes.data?.data || statusRes.data;
+      if (statusData && statusData.hasSubmitted) {
+        return true;
+      }
+
+      setPokokError('');
+      setStep('pokok_pikiran');
+      return false;
+    } catch (error) {
+      // Fail-open: gangguan jaringan/backend tidak boleh memblokir mint.
+      console.error('[Litera Widget] pokok pikiran gate check failed', error);
+      return true;
+    }
+  };
+
+  const handleSubmitPokokPikiran = async () => {
+    if (!tokenId || !address) return;
+    const trimmed = pokokText.trim();
+    if (trimmed.length < pokokMinLength) {
+      setPokokError(`Pokok pikiran minimal ${pokokMinLength} karakter.`);
+      return;
+    }
+    if (trimmed.length > pokokMaxLength) {
+      setPokokError(`Pokok pikiran maksimal ${pokokMaxLength} karakter.`);
+      return;
+    }
+
+    setPokokSubmitting(true);
+    setPokokError('');
+    try {
+      const apiUrl = process.env.REACT_APP_BACKEND_URL || LITERA_ORIGIN;
+      const action = 'SUBMIT_POKOK_PIKIRAN';
+      const nonce = Math.random().toString(36).substring(2, 15);
+      const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+      const userWallet = (address || '').toLowerCase();
+      const messagePayload = `Litera
+Version: 1.0
+Wallet: ${userWallet}
+Action: ${action}
+Nonce: ${nonce}
+Chain: 137
+IssuedAt: ${new Date().toISOString()}
+Expires: ${expiresAt}`;
+
+      const signature = await signIntent(messagePayload);
+
+      await axios.post(`${apiUrl}/api/v1/pokok-pikiran/submit`, {
+        tokenId: Number(tokenId),
+        text: trimmed,
+      }, {
+        headers: {
+          'x-wallet-address': address,
+          'x-signature': signature,
+          'x-message': encodeURIComponent(messagePayload),
+          'X-Litera-Ui-Version': WIDGET_VERSION,
+        },
+      });
+
+      setPokokText('');
+      setPokokSubmitting(false);
+      setStep('checking_auth');
+      const quizPassed = await verifyQuizGate();
+      if (!quizPassed) return;
+      setStep('mint_ready');
+    } catch (err: any) {
+      setPokokSubmitting(false);
+      const msg = (err?.message || '').toLowerCase();
+      if (msg.includes('reject') || msg.includes('denied') || msg.includes('batal')) {
+        return;
+      }
+      if (err?.response?.status === 409) {
+        // Sudah pernah submit (mis. dari tab lain) — lanjut ke gate berikutnya.
+        setStep('checking_auth');
+        const quizPassed = await verifyQuizGate();
+        if (!quizPassed) return;
+        setStep('mint_ready');
+        return;
+      }
+      setPokokError(err?.response?.data?.message || 'Gagal mengirim pokok pikiran. Silakan coba lagi.');
+    }
+  };
+
   const handleStartAuthorization = async () => {
     if (!tokenId || !address) return;
 
     setStep('checking_auth');
     try {
       const apiUrl = process.env.REACT_APP_BACKEND_URL || LITERA_ORIGIN;
+
+      // Syarat Pokok Pikiran diperiksa lebih dulu sebelum quiz.
+      const pokokPassed = await verifyPokokPikiranGate();
+      if (!pokokPassed) return;
+
       const quizRes = await axios.get(`${apiUrl}/api/v1/quiz/token/${tokenId}`);
       const quizData = quizRes.data?.data || quizRes.data;
 
@@ -1559,6 +1667,7 @@ Expires: ${expiresAt}`;
   };
 
   const handleBuy = async () => {
+    if (!(await verifyPokokPikiranGate())) return;
     if (!isLegacy && (!price || BigInt(price) === 0n)) {
       if (!(await verifyQuizGate())) return;
       try {
@@ -1577,6 +1686,10 @@ Expires: ${expiresAt}`;
         }
         const status = error?.response?.status;
         const backendMessage = error?.response?.data?.message;
+        if (status === 403 && typeof backendMessage === 'string' && backendMessage.toLowerCase().includes('pokok pikiran')) {
+          await handleStartAuthorization();
+          return;
+        }
         if (status === 403 && typeof backendMessage === 'string' && backendMessage.toLowerCase().includes('quiz')) {
           await handleStartAuthorization();
           return;
@@ -2666,6 +2779,67 @@ Expires: ${expiresAt}`;
           <p style={{ fontSize: '13px', color: 'var(--lw-text-secondary)', margin: '0', maxWidth: '260px', lineHeight: 1.6 }}>
             {step === 'checking_auth' ? 'Please wait while we check your authorization status.' : 'Please open your wallet and sign the message to verify your answers.'}
           </p>
+          <PoweredByLitera />
+        </WidgetShell>
+      );
+    }
+
+    /* --- Pokok Pikiran --- */
+    if (step === 'pokok_pikiran') {
+      const trimmedLength = pokokText.trim().length;
+      const isTooShort = trimmedLength < pokokMinLength;
+      return (
+        <WidgetShell>
+          <div style={{ position: 'absolute', bottom: '-20px', right: '-20px', opacity: 0.03, pointerEvents: 'none', transform: 'scale(2.5)' }}>
+            <BookOpenIcon size={120} color="#F04E37" />
+          </div>
+          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'var(--lw-badge-bg)', border: '1px solid var(--lw-badge-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px', zIndex: 1 }}>
+            <BookOpenIcon size={30} style={{ color: '#F04E37' }} />
+          </div>
+          <h2 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 8px 0', color: 'var(--lw-text)', zIndex: 1 }}>Pokok Pikiran</h2>
+          <p style={{ fontSize: '13px', color: 'var(--lw-text-secondary)', margin: '0 0 16px 0', maxWidth: '300px', lineHeight: 1.6, zIndex: 1 }}>
+            Tuliskan pokok pikiran singkat dari artikel yang baru kamu baca sebelum membuka akses.
+          </p>
+          <textarea
+            value={pokokText}
+            onChange={(e) => {
+              setPokokText(e.target.value);
+              if (pokokError) setPokokError('');
+            }}
+            placeholder="Apa inti atau pokok pikiran artikel ini?"
+            aria-label="Pokok pikiran artikel"
+            rows={4}
+            maxLength={pokokMaxLength}
+            disabled={pokokSubmitting}
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              padding: '12px 14px',
+              borderRadius: '14px',
+              border: '1.5px solid var(--lw-border)',
+              background: 'var(--lw-option-bg)',
+              color: 'var(--lw-text)',
+              fontSize: '13px',
+              lineHeight: 1.5,
+              resize: 'vertical',
+              minHeight: '96px',
+              outline: 'none',
+              marginBottom: '6px',
+              zIndex: 1,
+            }}
+          />
+          <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--lw-text-muted)', marginBottom: '10px', zIndex: 1 }}>
+            <span>Minimal {pokokMinLength} karakter</span>
+            <span>{trimmedLength}/{pokokMaxLength}</span>
+          </div>
+          {pokokError && (
+            <p style={{ fontSize: '12px', color: '#ef4444', margin: '0 0 12px 0', maxWidth: '300px', lineHeight: 1.5, zIndex: 1 }}>{pokokError}</p>
+          )}
+          <div style={{ zIndex: 1 }}>
+            <LiteraButton onClick={handleSubmitPokokPikiran} disabled={pokokSubmitting || isTooShort} fullWidth={false}>
+              {pokokSubmitting ? 'Mengirim…' : 'Kirim & Lanjut'}
+            </LiteraButton>
+          </div>
           <PoweredByLitera />
         </WidgetShell>
       );
