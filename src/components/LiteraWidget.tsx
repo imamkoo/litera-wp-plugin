@@ -19,6 +19,7 @@ import {
   activeChainId
 } from '../shared/contracts/ContractConfig';
 import { LITERA_ORIGIN, isPrivyOriginAllowed } from '../config';
+import { reportClientError } from '../shared/telemetry/reportClientError';
 import { AUTH_SESSION_TTL_ENABLED, AUTH_SESSION_TTL_MS } from '../config/authSession';
 import { useAutoLogout } from '../shared/hooks/useAutoLogout';
 import { formatReaderPrice } from '../shared/pricing/readerPrice';
@@ -560,7 +561,23 @@ const LiteraWidget: React.FC<LiteraWidgetProps> = ({ tokenId, articleTitle, arti
         if (!data || data.type !== 'LITERA_SIGN_RESULT' || data.requestId !== requestId) return;
         cleanup();
         if (data.signature) resolve(data.signature);
-        else reject(new Error(data.error || 'Tanda tangan dibatalkan'));
+        else {
+          const errMsg = data.error || 'Tanda tangan dibatalkan';
+          const isCancel = /cancel|reject|denied|batal|ditutup|closed/i.test(errMsg);
+          if (!isCancel) {
+            try {
+              reportClientError({
+                action: 'sign',
+                code: 'WIDGET_SIGN_FAILED',
+                message: errMsg,
+                tokenId: Number(tokenId),
+                wallet: address,
+                version: WIDGET_VERSION,
+              });
+            } catch {}
+          }
+          reject(new Error(errMsg));
+        }
       };
 
       window.addEventListener('message', onResult);
@@ -1467,6 +1484,18 @@ Expires: ${expiresAt}`;
       if (msg.includes('reject') || msg.includes('denied') || msg.includes('batal')) {
         return;
       }
+      if (err?.response?.status !== 409) {
+        try {
+          reportClientError({
+            action: 'pokok_pikiran',
+            code: 'POKOK_PIKIRAN_SUBMIT_FAILED',
+            message: err?.response?.data?.message || err.message,
+            tokenId: Number(tokenId),
+            wallet: address,
+            version: WIDGET_VERSION,
+          });
+        } catch {}
+      }
       if (err?.response?.status === 409) {
         // Sudah pernah submit (mis. dari tab lain) — lanjut ke gate berikutnya.
         setStep('checking_auth');
@@ -1516,6 +1545,16 @@ Expires: ${expiresAt}`;
         setStep('mint_ready');
         return;
       }
+      try {
+        reportClientError({
+          action: 'auth',
+          code: 'AUTH_GATE_FAILED',
+          message: error?.response?.data?.message || error?.message || 'Gagal memuat otorisasi.',
+          tokenId: Number(tokenId),
+          wallet: address,
+          version: WIDGET_VERSION,
+        });
+      } catch {}
       console.error("Auth fetch failed", error);
       setErrorMessage("Failed to load Authorization Mechanism. Please try again later.");
       setStep('error');
@@ -1588,6 +1627,18 @@ Expires: ${expiresAt}`;
         if (quizErrMsg.includes('reject') || quizErrMsg.includes('denied') || quizErrMsg.includes('batal')) {
           setStep('quiz_active');
           return;
+        }
+        if (!quizErrMsg.includes('reject') && !quizErrMsg.includes('denied') && !quizErrMsg.includes('batal')) {
+          try {
+            reportClientError({
+              action: 'quiz',
+              code: 'QUIZ_EVALUATE_FAILED',
+              message: err?.response?.data?.message || err.message,
+              tokenId: Number(tokenId),
+              wallet: address,
+              version: WIDGET_VERSION,
+            });
+          } catch {}
         }
         setErrorMessage(err?.response?.data?.message || "Failed to evaluate quiz.");
         setStep('error');
@@ -1694,6 +1745,16 @@ Expires: ${expiresAt}`;
           await handleStartAuthorization();
           return;
         }
+        try {
+          reportClientError({
+            action: 'mint',
+            code: 'MINT_GASLESS_FAILED',
+            message: error?.response?.data?.message || error?.message || 'Mint gratis gagal.',
+            tokenId: Number(tokenId),
+            wallet: address,
+            version: WIDGET_VERSION,
+          });
+        } catch {}
         if (status !== 503) {
           setErrorMessage(error?.response?.data?.message || error?.message || 'Mint gratis gagal. Silakan coba lagi.');
           setStep('error');
@@ -1728,8 +1789,18 @@ Expires: ${expiresAt}`;
           args: [BigInt(tokenId || 0), "0x"]
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
+      try {
+        reportClientError({
+          action: 'mint',
+          code: 'MINT_FAILED',
+          message: error?.message || "Gagal membuka akses.",
+          tokenId: Number(tokenId),
+          wallet: address,
+          version: WIDGET_VERSION,
+        });
+      } catch {}
       setErrorMessage("Gagal membuka akses. Silakan coba lagi.");
       setStep('error');
     }
@@ -1872,6 +1943,18 @@ Expires: ${expiresAt}`;
       const decryptErrMsg = (e?.message || '').toLowerCase();
       if (!e?.response && (decryptErrMsg.includes('batal') || decryptErrMsg.includes('reject') || decryptErrMsg.includes('denied'))) {
         return;
+      }
+      if (!decryptErrMsg.includes('batal') && !decryptErrMsg.includes('reject') && !decryptErrMsg.includes('denied')) {
+        try {
+          reportClientError({
+            action: 'unlock',
+            code: 'UNLOCK_FAILED',
+            message: e.response?.data?.message || e.message || "Unlocking failed.",
+            tokenId: Number(tokenId),
+            wallet: address,
+            version: WIDGET_VERSION,
+          });
+        } catch {}
       }
       setErrorMessage(e.response?.data?.message || e.message || "Unlocking failed. See console.");
       setStep('error');
